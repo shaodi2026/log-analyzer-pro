@@ -1,0 +1,69 @@
+log-analyzer-pro
+================
+
+What it is
+----------
+log-analyzer-pro is a zero-dependency Python 3.11+ tool and library for
+analyzing log files. It parses plain text, JSON lines, and CSV logs,
+clusters recurring error patterns, computes time-window error-rate
+trends, detects error spikes against a sliding baseline, and generates
+Markdown or plain-text analysis reports.
+
+Core features
+-------------
+- Multi-format parsing: plain text logs, JSON lines (timestamp/ts/time,
+  level/severity, message/msg aliases, epoch timestamps), and CSV with
+  or without a header row. Malformed lines are counted and skipped
+  instead of crashing the run.
+- Error-pattern clustering: messages are normalized into templates
+  (numbers -> <NUM>, UUIDs -> <ID>, IPs -> <IP>, paths -> <PATH>,
+  hex IDs -> <HEX>, quoted strings -> <STR>) and ranked by count with
+  example lines kept.
+- Time-window trends: minute, hour, or day buckets with total counts,
+  error counts, and error rates.
+- Spike detection: a bucket is flagged when its error count reaches a
+  configurable multiplier (default 3.0) over the mean of the previous
+  buckets (default window 3) and a minimum absolute count (default 5).
+- Reports: Markdown or text, covering totals, level distribution, top
+  error patterns, trends, and spike periods.
+- Command-line interface plus a Python library API.
+
+Install and run
+---------------
+Install: pip install .
+Run the demo: PYTHONPATH=src python3 examples/demo.py
+Analyze a file: log-analyzer app.log
+JSON log, daily trend: log-analyzer app.jsonl --format json --granularity day --top 5 --output report.md
+Run tests: PYTHONPATH=src python3 -m unittest discover -s tests -v
+
+Typical scenarios
+-----------------
+- Incident triage: find the dominant error pattern and the hour errors spiked.
+- Weekly operations reports generated from application logs.
+- Release regression checks: compare error-rate trends before and after a deploy.
+- Postmortem timelines built from bucketed error rates.
+- Log hygiene audits using bad-line counts and noisy-pattern clustering.
+
+Library API
+-----------
+from log_analyzer import parse_file, cluster_errors, detect_spikes, generate_report
+entries, bad_lines = parse_file("app.log")
+cluster_errors(entries, top_n=5)
+detect_spikes(entries, granularity="hour")
+generate_report(entries, bad_lines=bad_lines)
+
+Limitations
+-----------
+- Custom formats such as multi-line stack traces as single entries,
+  syslog structured data, and binary logs are not parsed into
+  structured fields; unparseable text lines fall back to INFO entries.
+- Entries without a parseable timestamp are excluded from trends and
+  spike detection but still count in totals and clustering.
+- Spike detection is a baseline-multiplier heuristic, not a
+  statistical anomaly model; seasonal traffic may need tuning.
+- Clustering is template-based: messages with different wording form
+  separate patterns.
+- Files are read into memory; very large logs should be split or
+  sliced before analysis.
+
+License: MIT. Python 3.11+, standard library only, no network calls.
